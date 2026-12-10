@@ -1,41 +1,40 @@
 import os
 import smtplib
 from dotenv import load_dotenv
-import datetime as dt
+from datetime import datetime
 import random
 from pathlib import Path
+import pandas 
 
 BASE_DIR = Path(__file__).parent
 
 load_dotenv()
 
-now = dt.datetime.now()
-weekday = now.weekday()
 
 my_email = os.getenv("MY_EMAIL")
 password = os.getenv("EMAIL_PASSWORD")
 print(my_email, len(password or ""))   
 
-if weekday == 0:
-    with open(BASE_DIR / "quotes.txt", encoding="utf-8") as quote_file:
-        all_quotes = quote_file.readlines()
-    quote = random.choice(all_quotes).strip()
-    print(quote)
-    with smtplib.SMTP("smtp.gmail.com") as connection:
-        connection.starttls()
-        connection.login(user=my_email, password=password)
-        connection.sendmail(
-            from_addr=my_email,
-            to_addrs=my_email,
-            msg=f"Subject:Monday Motivation\n\n{quote}"
-        )
-# with smtplib.SMTP("smtp.gmail.com", port=587) as connection:
-#     connection.starttls()
-#     connection.login(user=my_email, password=password)
-#     connection.sendmail(
-#         from_addr=my_email,
-#         to_addrs=my_email,
-#         msg="Subject:Day 32 test\n\nhello",
-#     )
+today = datetime.now()
+today_tuple = (today.month, today.day)
 
-# print("Email sent!")
+data = pandas.read_csv(BASE_DIR / "birthdays.csv")
+
+birthday_dict = {
+    (data_row["month"], data_row["day"]): data_row for (index, data_row) in data.iterrows()
+}
+if today_tuple in birthday_dict:
+    birthday_person = birthday_dict[today_tuple]
+    file_path = BASE_DIR / "letter_templates" / f"letter_{random.randint(1,3)}.txt"
+    with open(file_path) as letter_file:
+        contents = letter_file.read()
+        contents = contents.replace("[NAME]", birthday_person["name"])
+
+    with smtplib.SMTP("smtp.gmail.com", 587) as connection:
+            connection.starttls()
+            connection.login(my_email,password)
+            connection.sendmail(
+                from_addr=my_email,
+                to_addrs=birthday_person["email"],
+                msg=f"Subject:Happy Birthday!\n\n{contents}"
+            )
